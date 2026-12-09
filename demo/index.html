@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>{event}</title>
+<meta name="description" content="Register, get your QR ticket, collect points and meet new people.">
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .hero{padding:72px 0 40px}
+  .hero h1{margin:18px 0 20px}
+  .hero p.lead{font-size:1.12rem;max-width:560px;color:var(--muted)}
+  .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+  .meta .chip{font-size:.72rem;letter-spacing:.06em;text-transform:none;font-weight:500}
+  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+  .hero-grid{display:grid;grid-template-columns:1.25fr .9fr;gap:40px;align-items:center}
+  .ticket-art{position:relative;aspect-ratio:4/5;border-radius:28px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;
+    background:linear-gradient(160deg,color-mix(in srgb,var(--secondary) 45%,var(--deep)),var(--deep) 60%);border:1px solid var(--line);
+    box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 60px color-mix(in srgb,var(--primary) 25%,transparent);transform:rotate(2deg)}
+  .ticket-art::before{content:"";position:absolute;width:260px;height:260px;border-radius:50%;right:-80px;top:-60px;background:radial-gradient(circle,color-mix(in srgb,var(--primary) 70%,transparent),transparent 70%)}
+  .ticket-art .qr{width:46%;aspect-ratio:1;border-radius:16px;background:#fff;overflow:hidden;align-self:flex-start}.ticket-art .qr svg{width:100%;height:100%;display:block}
+
+
+
+  .ticket-art .perf{border-top:2px dashed rgba(255,255,255,.25);margin:6px -26px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:46px}
+  .stat{padding:18px;border-radius:18px;background:var(--glass);border:1px solid var(--line)}
+  .stat b{display:block;font-family:var(--display);font-size:2.1rem;font-weight:600;line-height:1}
+  section.block{padding:64px 0 10px}
+  .feat{padding:22px;border-radius:20px;background:var(--glass);border:1px solid var(--line);display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;transition:transform .15s,border-color .15s}
+  .feat:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--primary) 60%,transparent)}
+  .feat .ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:1.35rem;background:color-mix(in srgb,var(--primary) 18%,transparent)}
+  .timeline{display:flex;flex-direction:column;gap:2px;margin-top:22px}
+  .slot{display:grid;grid-template-columns:90px 1fr;gap:18px;padding:16px 0;border-bottom:1px solid var(--line)}
+  .slot time{font-family:var(--display);font-weight:600;font-size:1.15rem;color:var(--primary)}
+  .spk{padding:20px;border-radius:20px;background:var(--glass);border:1px solid var(--line)}
+  .spk .av{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-family:var(--display);font-weight:600;font-size:1.5rem;color:var(--deep);margin-bottom:14px}
+  details{border-bottom:1px solid var(--line);padding:16px 0}
+  summary{cursor:pointer;font-weight:600;font-size:1.02rem;list-style:none;display:flex;justify-content:space-between;gap:12px}
+  summary::after{content:"+";color:var(--primary);font-size:1.3rem;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p{margin-top:10px;color:var(--muted)}
+  .final{margin-top:70px;padding:44px 28px;border-radius:28px;text-align:center;background:linear-gradient(135deg,color-mix(in srgb,var(--secondary) 40%,transparent),color-mix(in srgb,var(--primary) 18%,transparent));border:1px solid var(--line)}
+  @media (max-width:860px){.hero-grid{grid-template-columns:1fr}.ticket-art{max-width:320px;margin:10px auto 0}.stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <section class="hero wrap">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow" id="eyebrow"></span>
+        <h1 class="display grad" id="heroTitle"></h1>
+        <p class="lead" id="heroText"></p>
+        <div class="meta">
+          <span class="chip">📅 <span data-event="date"></span></span>
+          <span class="chip">⏰ <span data-event="time"></span></span>
+          <a class="chip" id="venueLink" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">📍 <span data-event="venue"></span></a>
+        </div>
+        <div class="cta">
+          <a class="btn" href="register.html">Register now →</a>
+          <a class="btn ghost" href="hub.html">I have a ticket</a>
+        </div>
+        <p class="small faint mt" id="seats"></p>
+      </div>
+      <div class="ticket-art" aria-hidden="true">
+        <div><span class="chip" data-event="short"></span></div>
+        <div class="qr" id="heroQr"></div>
+        <div>
+          <div class="perf"></div>
+          <p class="display" style="font-size:1.7rem;margin-top:14px" data-event="name"></p>
+          <p class="small muted" data-event="date"></p>
+        </div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="block wrap" id="about">
+    <span class="eyebrow">What to expect</span>
+    <h2 class="display mt" style="max-width:760px">A whole event in your pocket</h2>
+    <p class="muted mt" style="max-width:720px" id="aboutText"></p>
+    <div class="grid3 mt2">
+      <a class="feat" href="register.html"><span class="ic">🎟️</span><h3>Online registration</h3><p class="small muted">Sign up in a minute and get a QR ticket right away. Lost it? Find it again with your email.</p></a>
+      <a class="feat" href="hub.html"><span class="ic">⚡</span><h3 data-event="pointsName"></h3><p class="small muted">Complete challenges before the event and join activities on the day. Every point shows up in your Hub.</p></a>
+      <a class="feat" href="draw.html"><span class="ic">🎨</span><h3>Face Wall</h3><p class="small muted">Draw yourself in 60 seconds. Your portrait joins everyone else's on the big screen.</p></a>
+      <a class="feat" href="ask.html"><span class="ic">💬</span><h3>Ask the speakers</h3><p class="small muted">Send questions from your seat. The moderator puts the best ones on screen.</p></a>
+      <a class="feat" href="bingo/"><span class="ic">📸</span><h3>Human Bingo</h3><p class="small muted">Find people who fit each square and take a selfie together. Fill the card, meet everyone.</p></a>
+      <a class="feat" href="leaderboard.html"><span class="ic">🏆</span><h3>Live leaderboard</h3><p class="small muted" id="prizes"></p></a>
+    </div>
+  </section>
+
+  <section class="block wrap" id="agenda">
+    <span class="eyebrow">Agenda</span>
+    <h2 class="display mt">Run of the day</h2>
+    <div class="timeline" id="timeline"></div>
+  </section>
+
+  <section class="block wrap" id="speakers">
+    <span class="eyebrow">Speakers</span>
+    <h2 class="display mt">Learn from people who do the work</h2>
+    <div class="grid3 mt2" id="speakerGrid"></div>
+  </section>
+
+  <section class="block wrap" id="faq">
+    <span class="eyebrow">FAQ</span>
+    <h2 class="display mt">Good to know</h2>
+    <div class="mt" id="faqList" style="max-width:760px"></div>
+
+    <div class="final">
+      <h2 class="display">Save your seat</h2>
+      <p class="muted mt" style="max-width:520px;margin-left:auto;margin-right:auto">It takes one minute. Your QR ticket appears right after you register.</p>
+      <div class="cta" style="justify-content:center"><a class="btn" href="register.html">Register now →</a></div>
+      <p class="small faint mt">Questions? <a class="link" id="mail"></a></p>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/ticket.js"></script>
+<script>
+(function () {
+  var C = KIT, L = C.LANDING, $ = Kit.$, esc = Kit.esc;
+  Kit.header("home");
+  try { $("#heroQr").innerHTML = Kit.qrSvg(location.href.replace(/[^/]*$/, "") + "register.html"); } catch (e) {}
+  $('#eyebrow').textContent = L.eyebrow;
+  $('#heroTitle').innerHTML = L.heroTitle;           // may contain <br>
+  $('#heroText').textContent = L.heroText;
+  $("#aboutText").textContent = L.about;
+  $('#prizes').textContent = L.prizes;
+  $('#venueLink').href = C.EVENT.mapsUrl || '#';
+  $('#mail').textContent = C.EVENT.contactEmail; $('#mail').href = 'mailto:' + C.EVENT.contactEmail;
+  $('#stats').innerHTML = L.stats.map(function (s) { return '<div class="stat"><b class="grad">' + esc(s.value) + '</b><span class="small muted">' + esc(s.label) + '</span></div>'; }).join('');
+  $('#timeline').innerHTML = L.agenda.map(function (a) {
+    return '<div class="slot"><time>' + esc(a.time) + '</time><div><h3>' + esc(a.title) + '</h3><p class="small muted">' + esc(a.desc) + '</p></div></div>';
+  }).join('');
+  var grads = ['var(--grad)', 'linear-gradient(135deg,var(--secondary),var(--primary))', 'linear-gradient(135deg,var(--highlight),var(--secondary))'];
+  $('#speakerGrid').innerHTML = L.speakers.map(function (s, i) {
+    var img = s.photo ? '<img class="av" src="' + esc(s.photo) + '" alt="" style="object-fit:cover">' : '<div class="av" style="background:' + grads[i % 3] + '">' + esc(Kit.initials(s.name)) + '</div>';
+    return '<div class="spk">' + img + '<h3>' + esc(s.name) + '</h3><p class="small muted">' + esc(s.role) + '</p><p class="small mt" style="color:var(--primary)">' + esc(s.topic) + '</p></div>';
+  }).join('');
+  $('#faqList').innerHTML = L.faq.map(function (f) { return '<details><summary>' + esc(f.q) + '</summary><p>' + esc(f.a) + '</p></details>'; }).join('');
+  Kit.footer();
+  Kit.call('info').then(function (i) {
+    $('#seats').textContent = i.regOpen ? (i.max - i.registered) + ' of ' + i.max + ' seats left' : 'Registration is closed.';
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>

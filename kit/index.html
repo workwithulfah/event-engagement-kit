@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Event Engagement Kit · Template Sistem Acara Komunitas</title>
+<meta name="description" content="Registrasi + tiket QR, check-in scan, poin & leaderboard, Face Wall, Q&A live, dan Human Bingo untuk acara komunitas. Jalan di Google Sheets, tanpa biaya server, tanpa coding.">
+<meta property="og:title" content="Event Engagement Kit">
+<meta property="og:description" content="Sistem acara komunitas lengkap: registrasi, tiket QR, check-in, poin, Q&A live, Face Wall, Human Bingo. Tanpa coding.">
+<meta property="og:image" content="../img/landing.jpg">
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#070b1f;--deep:#0d1433;--pri:#22d3ee;--sec:#7c5cff;--hi:#5eead4;--text:#eef2ff;--muted:rgba(238,242,255,.74);--faint:rgba(238,242,255,.5);
+    --line:rgba(255,255,255,.12);--glass:rgba(255,255,255,.05);--display:'Clash Display','Space Grotesk',sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{font-family:'Space Grotesk',system-ui,sans-serif;background:var(--ink);color:var(--text);line-height:1.6;overflow-x:hidden}
+  img{max-width:100%;display:block}
+  a{color:var(--pri)}
+  .bg{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle at 10% 0%,rgba(34,211,238,.24),transparent 35%),radial-gradient(circle at 100% 25%,rgba(124,92,255,.32),transparent 42%)}
+  .wrap{width:min(1080px,100%);margin:0 auto;padding:0 20px}
+  .narrow{width:min(760px,100%);margin:0 auto;padding:0 20px}
+  .grad{background:linear-gradient(100deg,var(--hi),var(--pri) 40%,var(--sec));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .eyebrow{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:var(--pri);font-weight:600}
+  h1{font-family:var(--display);font-weight:600;font-size:clamp(2.5rem,7vw,4.6rem);line-height:1;letter-spacing:-.025em;margin:16px 0 20px}
+  h2{font-family:var(--display);font-weight:600;font-size:clamp(1.8rem,4vw,2.6rem);line-height:1.05;letter-spacing:-.02em;margin:10px 0 14px}
+  h3{font-family:var(--display);font-weight:600;font-size:1.15rem;margin-bottom:6px}
+  .lead{font-size:1.15rem;color:var(--muted);max-width:640px}
+  .muted{color:var(--muted)}
+  section{margin-top:84px}
+  nav.top{display:flex;justify-content:space-between;align-items:center;height:64px}
+  nav.top .brand{font-family:var(--display);font-weight:600;text-decoration:none;color:var(--text)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 22px;border-radius:14px;font-family:var(--display);font-weight:600;font-size:1.02rem;
+    text-decoration:none;color:var(--deep);background:linear-gradient(100deg,var(--hi),var(--pri) 45%,var(--sec));box-shadow:0 10px 28px rgba(34,211,238,.3)}
+  .btn.ghost{background:var(--glass);color:var(--text);border:1px solid var(--line);box-shadow:none}
+  .btn.small{padding:9px 14px;font-size:.9rem}
+  .btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
+  .shot{border-radius:18px;border:1px solid var(--line);overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5);margin-top:46px}
+  .card{background:var(--glass);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .card p{color:var(--muted);font-size:.95rem}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:24px}
+  .ic{font-size:1.6rem;margin-bottom:8px;display:block}
+  .pain{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+  .pain div{padding:14px 16px;border-radius:14px;background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.25);color:var(--muted)}
+  .pain div::before{content:"✕  ";color:#fb7185;font-weight:700}
+  .steps{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:24px}
+  .steps .card{position:relative;padding-top:52px}
+  .steps .card::before{counter-increment:s;content:counter(s);position:absolute;top:16px;left:22px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;
+    font-weight:700;color:var(--deep);background:linear-gradient(135deg,var(--hi),var(--sec))}
+  .inside li{list-style:none;padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:12px}
+  .inside li::before{content:"✓";color:var(--hi);font-weight:700}
+  .price{max-width:480px;margin:28px auto 0;text-align:center;padding:34px 28px;border-radius:26px;background:linear-gradient(160deg,rgba(124,92,255,.3),rgba(13,20,51,.9));
+    border:1px solid rgba(34,211,238,.4);box-shadow:0 0 60px rgba(34,211,238,.15)}
+  .price .old{color:var(--faint);text-decoration:line-through}
+  .price .now{font-family:var(--display);font-weight:600;font-size:3.2rem;line-height:1.1}
+  .price ul{text-align:left;margin:20px 0;display:flex;flex-direction:column;gap:6px}
+  .price li{list-style:none;color:var(--muted)}.price li::before{content:"✓  ";color:var(--hi);font-weight:700}
+  details{border-bottom:1px solid var(--line);padding:16px 0}
+  summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px}
+  summary::after{content:"+";color:var(--pri);font-size:1.3rem;line-height:1}
+  details[open] summary::after{content:"–"}
+  details p{margin-top:10px;color:var(--muted)}
+  footer{padding:60px 0 50px;text-align:center;color:var(--faint);font-size:.86rem}
+  .sticky{position:fixed;left:0;right:0;bottom:0;padding:10px 16px;background:rgba(7,11,31,.9);border-top:1px solid var(--line);display:none;justify-content:space-between;align-items:center;gap:10px;z-index:20;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  @media (max-width:820px){.grid3,.steps{grid-template-columns:1fr 1fr}.grid2{grid-template-columns:1fr}.sticky{display:flex}body{padding-bottom:70px}}
+  @media (max-width:520px){.grid3,.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="wrap"><nav class="top"><a class="brand" href="#">Event Engagement Kit</a><a class="btn small buy" href="#harga">Beli kit</a></nav></div>
+
+<header class="wrap" style="padding-top:34px">
+  <span class="eyebrow">Template digital · untuk panitia acara komunitas</span>
+  <h1>Acara komunitas yang <span class="grad">rapi, seru, dan terukur</span>, tanpa coding</h1>
+  <p class="lead">Registrasi + tiket QR, check-in tinggal scan, poin &amp; leaderboard, Face Wall, tanya-jawab live, dan Human Bingo, dalam satu website. Datanya masuk ke Google Sheets milik Anda sendiri. Biaya server Rp 0.</p>
+  <div class="btns"><a class="btn buy" href="#harga">Dapatkan kit-nya →</a><a class="btn ghost" href="../demo/">Coba demo gratis</a></div>
+  <div class="shot"><img src="../img/landing.jpg" alt="Contoh landing page acara dari Event Engagement Kit" width="1440" height="900"></div>
+</header>
+
+<section class="narrow">
+  <span class="eyebrow">Kenal situasi ini?</span>
+  <h2>Panitia sibuk, peserta pasif</h2>
+  <div class="pain">
+    <div>Data registrasi di Google Form berantakan, ada yang daftar dua kali</div>
+    <div>Antre panjang di meja registrasi karena absen manual pakai kertas</div>
+    <div>Peserta datang, duduk, pulang, tanpa kenalan dengan siapa pun</div>
+    <div>Sesi tanya-jawab hanya diisi orang yang sama</div>
+    <div>Hitung poin lomba atau games pakai catatan di grup WhatsApp</div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="narrow" style="padding:0;text-align:center"><span class="eyebrow">Isinya</span><h2>8 alat yang saling terhubung</h2>
+    <p class="muted">Semua aktivitas peserta otomatis jadi poin di satu leaderboard.</p></div>
+  <div class="grid3">
+    <div class="card"><span class="ic">🎟️</span><h3>Registrasi + tiket QR</h3><p>Nomor tiket otomatis, pembagian kelompok rata, tidak bisa daftar dobel, tiket bisa diunduh.</p></div>
+    <div class="card"><span class="ic">📷</span><h3>Check-in scan QR</h3><p>Panitia scan pakai kamera HP. Bonus poin otomatis untuk yang datang paling awal.</p></div>
+    <div class="card"><span class="ic">⚡</span><h3>Dashboard peserta</h3><p>Poin, peringkat, riwayat, dan challenge sebelum acara dengan kirim bukti.</p></div>
+    <div class="card"><span class="ic">🎨</span><h3>Face Wall</h3><p>Peserta menggambar wajahnya di HP, lalu muncul langsung di layar proyektor.</p></div>
+    <div class="card"><span class="ic">💬</span><h3>Q&amp;A live</h3><p>Pertanyaan dikirim dari HP, moderator memilih yang tampil di layar dan bisa memberi poin.</p></div>
+    <div class="card"><span class="ic">📸</span><h3>Human Bingo</h3><p>Ice breaking selfie dengan bingkai foto. Foto tetap di HP peserta, aman privasi.</p></div>
+    <div class="card"><span class="ic">🏆</span><h3>Leaderboard</h3><p>Peringkat individu &amp; kelompok di HP dan layar besar, plus ekspor CSV untuk hadiah.</p></div>
+    <div class="card"><span class="ic">🛡️</span><h3>Konsol panitia</h3><p>3 peran dengan PIN masing-masing: Admin, Meja check-in, Moderator.</p></div>
+    <div class="card"><span class="ic">🎛️</span><h3>Atur dari Sheets</h3><p>Ubah poin, buka-tutup fitur, tambah challenge cukup dari tab spreadsheet.</p></div>
+  </div>
+  <div class="btns" style="justify-content:center"><a class="btn ghost" href="../demo/">Lihat demo lengkapnya</a><a class="btn ghost" href="../demo/staff.html?demo=1">Coba konsol panitia</a></div>
+</section>
+
+<section class="wrap">
+  <div class="narrow" style="padding:0;text-align:center"><span class="eyebrow">Cara pakai</span><h2>Siap dalam satu sore</h2></div>
+  <div class="steps">
+    <div class="card"><h3>Salin ke Google Sheets</h3><p>Tempel 2 file script ke spreadsheet baru, lalu klik Run. Tab-tab otomatis dibuat.</p></div>
+    <div class="card"><h3>Klik Deploy</h3><p>Jadikan Web App dan salin link-nya. Dipandu langkah demi langkah.</p></div>
+    <div class="card"><h3>Ganti nama &amp; warna</h3><p>Isi nama acara, tanggal, agenda, dan warna di satu file config.</p></div>
+    <div class="card"><h3>Online-kan gratis</h3><p>Seret folder ke Netlify atau upload ke GitHub Pages. Bagikan link-nya.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="grid2" style="align-items:center">
+    <div>
+      <span class="eyebrow">Teruji di acara nyata</span>
+      <h2>Lahir dari acara komunitas sungguhan</h2>
+      <p class="muted">Kit ini dibangun ulang dari sistem yang saya buat untuk gathering tatap muka sebuah komunitas virtual assistant internasional: ±115 peserta dalam 12 kelompok meja, dengan challenge sebelum acara dan games di hari-H. Sebelum acara, sistemnya diuji 100 login bersamaan dan semuanya berhasil.</p>
+      <p class="muted" style="margin-top:12px"><a href="../">Baca studi kasusnya →</a></p>
+    </div>
+    <div class="shot" style="margin-top:0"><img src="../img/staff-qna.jpg" alt="Konsol panitia" loading="lazy"></div>
+  </div>
+</section>
+
+<section class="narrow">
+  <span class="eyebrow">Yang Anda terima</span>
+  <h2>Isi paket</h2>
+  <ul class="inside">
+    <li><span><b>Website lengkap</b> (10 halaman + Human Bingo), siap di-rebrand lewat satu file</span></li>
+    <li><span><b>Script Google Apps Script</b> yang otomatis membuat 9 tab spreadsheet</span></li>
+    <li><span><b>Panduan pemasangan bahasa Indonesia</b>, dari nol sampai hari-H, termasuk checklist acara</span></li>
+    <li><span><b>Seri video tutorial</b>: kenalan, pasang, deploy, online, simulasi hari-H, atur poin</span></li>
+    <li><span><b>Mode demo bawaan</b> untuk presentasi ke klien atau panitia sebelum dipasang</span></li>
+    <li><span><b>Lisensi pakai berkali-kali</b> untuk acara sendiri dan acara klien</span></li>
+  </ul>
+</section>
+
+<section class="wrap" id="harga">
+  <div class="narrow" style="padding:0;text-align:center"><span class="eyebrow">Harga</span><h2>Sekali bayar, pakai untuk banyak acara</h2></div>
+  <div class="price">
+    <p class="old" id="priceOld">Rp 249.000</p>
+    <p class="now grad" id="priceNow">Rp 149.000</p>
+    <p class="muted" id="priceNote">Harga perkenalan</p>
+    <ul>
+      <li>Semua fitur di atas</li>
+      <li>Panduan + video tutorial</li>
+      <li>Update versi 1.x gratis</li>
+      <li>Tanya jawab pemasangan via email</li>
+    </ul>
+    <a class="btn buy" id="buyBtn" href="#">Beli sekarang →</a>
+    <p class="muted" style="font-size:.85rem;margin-top:12px">Butuh dipasangkan sekalian? <a id="doneForYou" href="#">Tanya paket jasa pemasangan</a></p>
+  </div>
+</section>
+
+<section class="narrow">
+  <span class="eyebrow">FAQ</span>
+  <h2>Pertanyaan umum</h2>
+  <details><summary>Saya tidak bisa coding. Bisa pakai?</summary><p>Bisa. Semua langkahnya copy-paste dan klik, dipandu panduan langkah demi langkah dan video. Yang perlu diubah hanya teks di satu file.</p></details>
+  <details><summary>Ada biaya bulanan?</summary><p>Tidak ada. Kit berjalan di Google Sheets/Apps Script (gratis dengan akun Google) dan hosting statis gratis seperti Netlify atau GitHub Pages.</p></details>
+  <details><summary>Untuk berapa peserta?</summary><p>Dirancang untuk acara komunitas sekitar 50–200 peserta. Sistem asalnya dipakai untuk ±115 peserta dan lolos uji 100 login bersamaan.</p></details>
+  <details><summary>Data peserta disimpan di mana?</summary><p>Di Google Sheet milik Anda sendiri. Tidak ada data yang dikirim ke server penjual.</p></details>
+  <details><summary>Tampilannya bisa diganti bahasa Indonesia?</summary><p>Bisa. Bawaannya berbahasa Inggris (cocok untuk komunitas internasional). Teks acara, challenge, dan kategori poin diatur dari config &amp; spreadsheet; teks tombol bisa diubah di file HTML.</p></details>
+  <details><summary>Boleh dipakai untuk acara klien saya?</summary><p>Boleh, tanpa batas jumlah acara. Yang tidak boleh: menjual ulang atau membagikan file kit-nya.</p></details>
+</section>
+
+<footer>Event Engagement Kit · dibuat oleh Ulfah · <a href="mailto:workwithulfah@gmail.com">workwithulfah@gmail.com</a><br>Demo "Nexus Summit 2026" dan semua nama di dalamnya fiktif.</footer>
+<div class="sticky"><span><b>Event Engagement Kit</b><br><span class="muted" style="font-size:.85rem" id="stickyPrice">Rp 149.000</span></span><a class="btn small buy" href="#harga">Beli</a></div>
+
+<script>
+  /* ===== Ganti di sini saat toko sudah siap ===== */
+  var SHOP = {
+    buyUrl: 'mailto:workwithulfah@gmail.com?subject=Beli%20Event%20Engagement%20Kit',   // ganti dengan link Lynk.id / Mayar / Gumroad
+    serviceUrl: 'mailto:workwithulfah@gmail.com?subject=Jasa%20pemasangan%20Event%20Engagement%20Kit',
+    price: 'Rp 149.000', oldPrice: 'Rp 249.000', note: 'Harga perkenalan'
+  };
+  document.getElementById('buyBtn').href = SHOP.buyUrl;
+  document.getElementById('doneForYou').href = SHOP.serviceUrl;
+  document.getElementById('priceNow').textContent = SHOP.price;
+  document.getElementById('stickyPrice').textContent = SHOP.price;
+  document.getElementById('priceOld').textContent = SHOP.oldPrice;
+  document.getElementById('priceOld').hidden = !SHOP.oldPrice;
+  document.getElementById('priceNote').textContent = SHOP.note;
+</script>
+</body>
+</html>

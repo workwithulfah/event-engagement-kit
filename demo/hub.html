@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>My Hub · {event}</title>
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .score{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;background:var(--glass);border:1px solid var(--line);
+    text-decoration:none;color:var(--text);font-size:.8rem;font-weight:600;text-align:center}
+  .act span{font-size:1.5rem}
+  .act.done{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+  .ch{padding:16px;border-radius:16px;background:rgba(0,0,0,.22);border:1px solid var(--line)}
+  .ch form{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+  @media (max-width:420px){.actions{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main class="narrow" style="padding-top:30px;padding-bottom:30px">
+
+  <section id="loginView" hidden>
+    <span class="eyebrow">Participant Hub</span>
+    <h1 class="display grad" style="font-size:clamp(2.2rem,8vw,3.2rem);margin:10px 0 8px">Your points, challenges & ticket</h1>
+    <form class="card mt" id="loginForm">
+      <div class="field"><label for="tid">Ticket ID</label><input class="input" id="tid" placeholder="e.g. NX-012" autocapitalize="characters" required></div>
+      <div class="field"><label for="temail">Email</label><input class="input" id="temail" type="email" required></div>
+      <p class="err" id="loginErr" hidden></p>
+      <button class="btn block mt" id="loginBtn">Open my Hub</button>
+      <p class="small faint center mt">No ticket yet? <a class="link" href="register.html">Register</a> · Lost it? <a class="link" href="register.html#find">Find it by email</a></p>
+    </form>
+    <div class="card mt" id="demoBox" hidden>
+      <h3>Just looking around?</h3>
+      <p class="small muted">Open the Hub as a sample participant.</p>
+      <button class="btn ghost mt" id="demoLogin">Use demo participant</button>
+    </div>
+  </section>
+
+  <section id="dash" hidden>
+    <div class="row between">
+      <div><p class="small muted">Hi 👋</p><h1 class="display" style="font-size:2rem" id="hiName"></h1></div>
+      <button class="btn ghost small" id="logout">Log out</button>
+    </div>
+
+    <div class="score mt">
+      <div class="card"><p class="eyebrow" data-event="pointsName"></p><p class="big-num grad mt" id="total">0</p></div>
+      <div class="card"><p class="eyebrow">Your rank</p><p class="big-num mt" id="rank">–</p><p class="small faint" id="rankOf"></p></div>
+    </div>
+
+    <div class="actions mt">
+      <a class="act" href="draw.html" id="actDraw"><span>🎨</span>Face Wall</a>
+      <a class="act" href="ask.html"><span>💬</span>Ask</a>
+      <a class="act" href="bingo/"><span>📸</span>Bingo</a>
+      <a class="act" href="leaderboard.html"><span>🏆</span>Ranking</a>
+    </div>
+
+    <details class="card mt" id="ticketDetails">
+      <summary style="cursor:pointer;font-weight:600">🎟️ My ticket · <span id="tId"></span> · <span id="tGroup"></span> <span id="tCheck"></span></summary>
+      <div class="mt" id="ticketBox"></div>
+      <button class="btn ghost block mt" id="saveTicket">⬇ Save ticket</button>
+    </details>
+
+    <h2 class="display mt2" style="font-size:1.6rem">Challenges</h2>
+    <p class="small muted">Complete them before the event. The committee checks your proof.</p>
+    <div class="list mt" id="chList"></div>
+
+    <h2 class="display mt2" style="font-size:1.6rem">Points history</h2>
+    <div class="list mt" id="history"></div>
+  </section>
+
+  <div class="loading" id="loading"><span class="spin"></span> Loading…</div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/ticket.js"></script>
+<script>
+(function () {
+  var $ = Kit.$, esc = Kit.esc, data = null;
+  Kit.header('hub');
+  Kit.footer();
+
+  function showLogin(msg) {
+    $('#loading').hidden = true; $('#dash').hidden = true; $('#loginView').hidden = false;
+    $('#demoBox').hidden = !Kit.demo;
+    if (msg) { $('#loginErr').textContent = msg; $('#loginErr').hidden = false; }
+  }
+
+  function load() {
+    if (Kit.demo && /[?&#]demo/.test(location.search + location.hash) && !Kit.auth()) Kit.store.set('auth', KitDemo.PARTICIPANT);
+    var a = Kit.auth();
+    if (!a) return showLogin();
+    Kit.call('me', a).then(render).catch(function (e) { Kit.store.del('auth'); showLogin(e.message); });
+  }
+
+  var statusPill = { APPROVED: '<span class="pill ok">Approved</span>', PENDING: '<span class="pill warn">Waiting for review</span>', REJECTED: '<span class="pill bad">Not approved</span>' };
+
+  function render(d) {
+    data = d;
+    $('#loading').hidden = true; $('#loginView').hidden = true; $('#dash').hidden = false;
+    $('#hiName').textContent = d.p.name;
+    $('#total').textContent = d.total;
+    $('#rank').textContent = d.rank ? '#' + d.rank : '–';
+    $('#rankOf').textContent = 'of ' + d.of + ' participants';
+    $('#tId').textContent = d.p.id; $('#tGroup').textContent = d.p.group;
+    $('#tCheck').innerHTML = d.p.checkinAt ? '<span class="pill ok">Checked in</span>' : '';
+    $('#ticketBox').innerHTML = Kit.ticketHTML(d.p);
+    $('#actDraw').classList.toggle('done', d.drew);
+
+    $('#chList').innerHTML = d.challenges.length ? d.challenges.map(function (c) {
+      var can = !c.status || c.status === 'REJECTED';
+      var input = c.proof === 'LINK' ? '<input class="input" name="proof" type="url" placeholder="https://..." required>'
+        : c.proof === 'NONE' ? '<input type="hidden" name="proof" value="done">' : '<textarea class="input" name="proof" maxlength="1000" required placeholder="Your answer"></textarea>';
+      return '<div class="ch"><div class="row between"><h3>' + esc(c.title) + '</h3><span class="pill acc">+' + c.points + '</span></div>' +
+        '<p class="small muted" style="margin-top:6px">' + esc(c.desc) + '</p>' +
+        (c.status ? '<p class="mt small">' + (statusPill[c.status] || '') + (c.reviewNote ? ' <span class="faint">' + esc(c.reviewNote) + '</span>' : '') + '</p>' : '') +
+        (can ? '<form data-code="' + esc(c.code) + '">' + input + '<button class="btn small">Send</button></form>' : '') + '</div>';
+    }).join('') : '<p class="empty">No open challenges right now.</p>';
+
+    $('#history').innerHTML = d.history.length ? d.history.map(function (h) {
+      return '<div class="item"><div class="grow"><b>' + esc(h.label) + '</b><p class="tiny faint">' + esc(h.note) + ' · ' + Kit.when(h.time) + '</p></div>' +
+        '<b style="color:' + (h.points < 0 ? 'var(--bad)' : 'var(--highlight)') + '">' + (h.points > 0 ? '+' : '') + h.points + '</b></div>';
+    }).join('') : '<p class="empty">No points yet. Start with a challenge above!</p>';
+  }
+
+  $('#chList').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = e.target, btn = f.querySelector('button');
+    Kit.busy(btn, true, 'Sending');
+    Kit.call('submit', Kit.auth(), f.dataset.code, f.proof.value).then(function (r) {
+      Kit.toast(r.status === 'APPROVED' ? 'Approved! +' + r.points + ' points 🎉' : 'Sent! The committee will review it.');
+      load();
+    }).catch(function (x) { Kit.busy(btn, false); Kit.toast(x.message); });
+  });
+
+  $('#loginForm').onsubmit = function (e) {
+    e.preventDefault();
+    var a = { id: $('#tid').value, email: $('#temail').value }, btn = $('#loginBtn');
+    $('#loginErr').hidden = true; Kit.busy(btn, true, 'Checking');
+    Kit.call('me', a).then(function (d) { Kit.store.set('auth', { id: d.p.id, email: d.p.email, name: d.p.name }); render(d); })
+      .catch(function (x) { $('#loginErr').textContent = x.message; $('#loginErr').hidden = false; })
+      .then(function () { Kit.busy(btn, false); });
+  };
+  $('#demoLogin').onclick = function () { Kit.store.set('auth', KitDemo.PARTICIPANT); load(); };
+  $('#logout').onclick = function () { Kit.store.del('auth'); showLogin(); };
+  $('#saveTicket').onclick = function () { if (data) Kit.ticketPNG(data.p); };
+  load();
+})();
+</script>
+</body>
+</html>

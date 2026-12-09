@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Big screen · {event}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  html,body{height:100%;overflow:hidden}
+  body{font-size:clamp(14px,1.25vw,26px)}
+  .scr{height:100vh;display:flex;flex-direction:column;padding:3vh 3vw;gap:2.4vh}
+  .head{display:flex;justify-content:space-between;align-items:center}
+  .head h1{font-family:var(--display);font-weight:600;font-size:2.4em;letter-spacing:-.02em}
+  .modes{position:fixed;right:12px;bottom:12px;display:flex;gap:6px;opacity:.15;transition:opacity .2s;z-index:5}
+  .modes:hover{opacity:1}
+  .modes a{padding:6px 10px;border-radius:9px;background:var(--glass);border:1px solid var(--line);color:var(--text);text-decoration:none;font-size:13px}
+  /* qna */
+  .qna{flex:1;display:grid;grid-template-columns:1.7fr 1fr;gap:2.4vw;min-height:0}
+  .feat{border-radius:32px;padding:5vh 3vw;display:flex;flex-direction:column;justify-content:center;gap:3vh;
+    background:linear-gradient(150deg,color-mix(in srgb,var(--secondary) 40%,transparent),color-mix(in srgb,var(--deep) 80%,transparent));border:1px solid var(--line)}
+  .feat q{font-family:var(--display);font-weight:600;font-size:3.1em;line-height:1.08;letter-spacing:-.02em;quotes:"“" "”"}
+  .feat .who{font-size:1.3em;color:var(--primary);font-weight:600}
+  .side{display:flex;flex-direction:column;gap:1.4vh;min-height:0;overflow:hidden}
+  .q{padding:1.6vh 1.2vw;border-radius:18px;background:var(--glass);border:1px solid var(--line);animation:up .5s ease both}
+  .q p{font-weight:500}.q small{color:var(--faint)}
+  .qr{display:flex;gap:1.2vw;align-items:center;padding:1.4vh 1.2vw;border-radius:20px;background:var(--glass);border:1px solid var(--line)}
+  .qr .code{width:7.5em;flex:none;border-radius:12px;overflow:hidden;background:#fff}
+  /* wall */
+  .mosaic{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(10.5em,1fr));gap:1vw;align-content:start;overflow:hidden}
+  .tile{position:relative;border-radius:18px;overflow:hidden;aspect-ratio:1;background:var(--glass)}
+  .tile img{width:100%;height:100%;object-fit:cover}
+  .tile span{position:absolute;left:6px;right:6px;bottom:6px;font-size:.72em;font-weight:600;padding:3px 7px;border-radius:8px;background:rgba(0,0,0,.6);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tile.new{box-shadow:0 0 0 4px var(--primary),0 0 30px var(--primary);animation:pop .6s cubic-bezier(.2,.9,.3,1.3) both}
+  /* board */
+  .boards{flex:1;display:grid;grid-template-columns:1.3fr 1fr;gap:2.4vw;min-height:0}
+  .row-b{display:flex;align-items:center;gap:1vw;padding:1.15vh 1vw;border-radius:16px;background:var(--glass);border:1px solid var(--line);margin-bottom:1vh}
+  .row-b .n{width:2em;font-family:var(--display);font-size:1.4em;color:var(--faint);text-align:center}
+  .row-b .n.t{color:var(--highlight)}
+  .row-b b{margin-left:auto;font-family:var(--display);font-size:1.35em}
+  @keyframes up{from{opacity:0;transform:translateY(16px)}}
+  @keyframes pop{from{opacity:0;transform:scale(.6)}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<div class="scr">
+  <div class="head"><h1 class="grad" id="title"></h1><span class="chip" data-event="name"></span></div>
+  <div id="view" style="flex:1;display:flex;min-height:0"></div>
+</div>
+<nav class="modes"><a href="#qna" onclick="setTimeout(function(){location.reload()},0)">Q&A</a><a href="#wall" onclick="setTimeout(function(){location.reload()},0)">Face Wall</a><a href="#board" onclick="setTimeout(function(){location.reload()},0)">Leaderboard</a><a href="staff.html">Committee</a></nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/ticket.js"></script>
+<script src="assets/wall.js"></script>
+<script>
+(function () {
+  var $ = Kit.$, esc = Kit.esc, mode = (location.hash.slice(1) || new URLSearchParams(location.search).get('mode') || 'qna').toLowerCase(), seen = null;
+  var base = location.href.replace(/[^/]*$/, '');
+  var view = $('#view'), lastSig = '';
+
+  if (mode === 'wall') {
+    $('#title').textContent = 'Face Wall';
+    view.innerHTML = '<div class="mosaic" id="mosaic" style="width:100%"></div>';
+    Kit.every(12000, function () {
+      Kit.loadWall(function (list, map) {
+        var fresh = seen ? list.filter(function (x) { return !seen[x.id]; }).map(function (x) { return x.id; }) : [];
+        var sig = list.slice(0, 60).map(function (x) { return x.id + (Kit.wallImg(x, map) ? '+' : ''); }).join();
+        if (sig === lastSig) return; lastSig = sig;   // nothing new: keep the screen still
+        $('#mosaic').innerHTML = list.slice(0, 60).map(function (x) {
+          var src = Kit.wallImg(x, map);
+          return '<div class="tile' + (fresh.indexOf(x.id) >= 0 ? ' new' : '') + '">' + (src ? '<img src="' + src + '" alt="">' : '') + '<span>' + esc(x.name) + '</span></div>';
+        }).join('') || '<p class="empty" style="grid-column:1/-1">Scan the QR on your table and draw yourself!</p>';
+      }).then(function (list) { seen = {}; list.forEach(function (x) { seen[x.id] = 1; }); }).catch(function () {});
+    });
+  } else if (mode === 'board') {
+    $('#title').textContent = 'Leaderboard';
+    view.innerHTML = '<div class="boards" style="width:100%"><div id="ppl"></div><div id="grp"></div></div>';
+    Kit.every(15000, function () {
+      Kit.call('board').then(function (d) {
+        var sig = JSON.stringify([d.people.slice(0, 10), d.groups.slice(0, 8), d.hidden]);
+        if (sig === seen) return; seen = sig;
+        if (d.hidden) { $('#ppl').innerHTML = '<p class="empty">The leaderboard is hidden. Turn on SHOW_LEADERBOARD in Settings.</p>'; return; }
+        $('#ppl').innerHTML = '<p class="eyebrow" style="margin-bottom:1.4vh">Top individuals</p>' + d.people.slice(0, 10).map(function (x, i) {
+          return '<div class="row-b"><span class="n' + (i < 3 ? ' t' : '') + '">' + (i + 1) + '</span><div><div style="font-weight:600">' + esc(x.name) + '</div><small class="faint">' + esc(x.group) + '</small></div><b class="grad">' + x.points + '</b></div>';
+        }).join('');
+        $('#grp').innerHTML = '<p class="eyebrow" style="margin-bottom:1.4vh">Top groups</p>' + d.groups.slice(0, 8).map(function (g, i) {
+          return '<div class="row-b"><span class="n' + (i < 3 ? ' t' : '') + '">' + (i + 1) + '</span><div style="font-weight:600">' + esc(g.group) + '</div><b>' + g.points + '</b></div>';
+        }).join('');
+      }).catch(function () {});
+    });
+  } else {
+    $('#title').textContent = 'Ask the speakers';
+    view.innerHTML = '<div class="qna" style="width:100%"><div class="feat" id="feat"></div><div class="side"><div class="qr"><div class="code">' + Kit.qrSvg(base + 'ask.html') +
+      '</div><div><div style="font-weight:600;font-size:1.2em">Scan to ask</div><small class="faint">or open My Hub → Ask</small></div></div><div id="list" class="side"></div></div></div>';
+    Kit.every(5000, function () {
+      Kit.call('qnaLive').then(function (d) {
+        var sig = JSON.stringify([d.session, d.open, d.featured, d.approved.slice(0, 5)]);
+        if (sig === seen) return; seen = sig;   // only redraw when something changed
+        $('#title').textContent = d.session || 'Ask the speakers';
+        var f = d.featured;
+        $('#feat').innerHTML = f ? '<span class="chip">' + esc(f.topic) + '</span><q>' + esc(f.text) + '</q><span class="who">— ' + esc(f.name) + '</span>'
+          : '<span class="chip">' + (d.open ? 'Questions are open' : 'Questions are closed') + '</span><q>Send your question from your phone.</q><span class="who">The moderator will bring the best ones here.</span>';
+        $('#list').innerHTML = '<p class="eyebrow">Up next</p>' + (d.approved.slice(0, 5).map(function (q) {
+          return '<div class="q"><p>' + esc(q.text) + '</p><small>' + esc(q.name) + ' · ' + esc(q.topic) + '</small></div>';
+        }).join('') || '<p class="faint">Nothing in the queue yet.</p>');
+      }).catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>

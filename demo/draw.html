@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Face Wall · {event}</title>
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .board{position:relative;width:100%;aspect-ratio:1;border-radius:22px;overflow:hidden;border:2px solid transparent;
+    background:linear-gradient(#fff,#fff) padding-box,var(--grad) border-box;box-shadow:0 0 40px color-mix(in srgb,var(--primary) 25%,transparent)}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+  .swatches{display:flex;flex-wrap:wrap;gap:8px}
+  .sw{width:34px;height:34px;border-radius:50%;border:2px solid rgba(255,255,255,.25)}
+  .sw.on{outline:3px solid var(--primary);outline-offset:2px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .tool{padding:9px 12px;border-radius:11px;background:var(--glass);border:1px solid var(--line);font-size:.85rem;font-weight:600}
+  .tool.on{background:var(--grad);color:var(--deep)}
+  .size{width:12px;height:12px;border-radius:50%;background:currentColor;display:inline-block}
+</style>
+</head>
+<body>
+<main class="narrow" style="padding-top:24px;padding-bottom:30px">
+  <span class="eyebrow">Face Wall</span>
+  <h1 class="display grad" style="font-size:2.3rem;margin:8px 0 6px">Draw yourself</h1>
+  <p class="small muted" id="intro">No talent needed. Funny is better than perfect. Your drawing joins the wall on the big screen.</p>
+
+  <div class="board mt"><canvas id="cv" width="720" height="720" aria-label="Drawing board"></canvas></div>
+
+  <div class="card mt stack">
+    <div class="swatches" id="swatches"></div>
+    <div class="tools">
+      <button class="tool on" data-size="6"><span class="size" style="width:6px;height:6px"></span> Thin</button>
+      <button class="tool" data-size="14"><span class="size"></span> Medium</button>
+      <button class="tool" data-size="34"><span class="size" style="width:18px;height:18px"></span> Thick</button>
+      <button class="tool" id="eraser">Eraser</button>
+      <button class="tool" id="fillBg">Fill background</button>
+      <button class="tool" id="undo">↶ Undo</button>
+      <button class="tool" id="clear">Clear</button>
+    </div>
+  </div>
+  <p class="err mt" id="err" hidden></p>
+  <button class="btn block mt" id="save">Add to the Face Wall →</button>
+  <p class="center mt small"><a class="link" href="wall.html">See the wall</a> · <a class="link" href="hub.html">Back to my Hub</a></p>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  var $ = Kit.$, auth = Kit.auth();
+  Kit.header('wall');
+  if (!auth) { location.replace('hub.html'); return; }
+
+  var cv = $('#cv'), ctx = cv.getContext('2d');
+  var COLORS = ['#0b1026', '#6b3e1f', '#f5d0b5', '#c98d63', '#ef4444', '#f59e0b', '#22c55e', '#22d3ee', '#7c5cff', '#ec4899', '#ffffff'];
+  var color = COLORS[0], size = 6, erase = false, hist = [], drawing = false, last = null;
+
+  function snap() { hist.push(ctx.getImageData(0, 0, cv.width, cv.height)); if (hist.length > 25) hist.shift(); }
+  function bg(c) { ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = c; ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore(); }
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+
+  $('#swatches').innerHTML = COLORS.map(function (c, i) { return '<button class="sw' + (i ? '' : ' on') + '" style="background:' + c + '" data-c="' + c + '" aria-label="Colour ' + c + '"></button>'; }).join('');
+  $('#swatches').onclick = function (e) {
+    var b = e.target.closest('.sw'); if (!b) return;
+    Kit.$$('.sw').forEach(function (x) { x.classList.toggle('on', x === b); });
+    color = b.dataset.c; erase = false; $('#eraser').classList.remove('on');
+  };
+  Kit.$$('[data-size]').forEach(function (b) {
+    b.onclick = function () { Kit.$$('[data-size]').forEach(function (x) { x.classList.toggle('on', x === b); }); size = +b.dataset.size; };
+  });
+  $('#eraser').onclick = function () { erase = !erase; this.classList.toggle('on', erase); };
+  $('#undo').onclick = function () { if (hist.length) ctx.putImageData(hist.pop(), 0, 0); };
+  $('#clear').onclick = function () { snap(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); };
+  $('#fillBg').onclick = function () {
+    snap();
+    // replace pure white pixels with the chosen colour (simple "paint bucket" for the background)
+    var img = ctx.getImageData(0, 0, cv.width, cv.height), d = img.data, c = hex(color);
+    for (var i = 0; i < d.length; i += 4) if (d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; }
+    ctx.putImageData(img, 0, 0);
+  };
+  function hex(h) { h = h.replace('#', ''); return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+
+  function pos(e) { var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; }
+  cv.addEventListener('pointerdown', function (e) { cv.setPointerCapture(e.pointerId); snap(); drawing = true; last = pos(e); stroke(last); });
+  cv.addEventListener('pointermove', function (e) { if (drawing) stroke(pos(e)); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { cv.addEventListener(t, function () { drawing = false; last = null; }); });
+  function stroke(p) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = size * (erase ? 2 : 1);
+    ctx.strokeStyle = erase ? '#ffffff' : color;
+    ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x + .01, p.y + .01); ctx.stroke(); last = p;
+  }
+
+  function exportImg() {
+    var out = document.createElement('canvas'), q = .82, s = 360, url;
+    do {
+      out.width = out.height = s; var o = out.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, s, s); o.drawImage(cv, 0, 0, s, s);
+      url = out.toDataURL('image/jpeg', q); q -= .1; if (q < .4) { s -= 60; q = .7; }
+    } while (url.length > 46000 && s > 120);
+    return url;
+  }
+
+  Kit.call('fwMine', auth).then(function (m) {
+    if (m && m.img) {
+      $('#intro').textContent = 'You already have a drawing on the wall. Draw again to replace it.';
+      var im = new Image(); im.onload = function () { ctx.drawImage(im, 0, 0, cv.width, cv.height); }; im.src = m.img;
+    }
+  }).catch(function (e) { if (/match/.test(e.message)) { Kit.store.del('auth'); location.replace('hub.html'); } });
+
+  $('#save').onclick = function () {
+    var btn = this; $('#err').hidden = true; Kit.busy(btn, true, 'Uploading');
+    Kit.call('fwSave', auth, exportImg()).then(function (r) {
+      Kit.toast(r.points ? 'On the wall! +' + r.points + ' points 🎉' : 'Your drawing was updated.');
+      setTimeout(function () { location.href = 'wall.html'; }, 900);
+    }).catch(function (x) { $('#err').textContent = x.message; $('#err').hidden = false; Kit.busy(btn, false); });
+  };
+})();
+</script>
+</body>
+</html>

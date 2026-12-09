@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Committee · {event}</title>
+<meta name="theme-color" content="#070b1f">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+<style>
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .stats .card b{display:block;font-family:var(--display);font-size:2.2rem;line-height:1.1}
+  #reader{width:100%;max-width:420px;border-radius:18px;overflow:hidden;background:#000;margin:0 auto}
+  #reader video{border-radius:18px}
+  #reader:empty{min-height:200px;display:grid;place-items:center;background:rgba(0,0,0,.3)}
+  #reader:empty::after{content:"Camera is off";color:var(--faint);font-size:.85rem}
+  .result{padding:20px;border-radius:18px;text-align:center}
+  .result.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent)}
+  .result.warn{background:color-mix(in srgb,var(--warn) 16%,transparent);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent)}
+  .picked{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .picked .pill{cursor:pointer}
+  .sug{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:12px;margin-top:6px}
+  .sug button{display:block;width:100%;text-align:left;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.05)}
+  .sug button:hover{background:var(--glass)}
+  .fw{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+  .fw .tile{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--glass)}
+  .fw .tile.off{opacity:.35}
+  .fw img{aspect-ratio:1;object-fit:cover;width:100%}
+  .fw p{font-size:.78rem;padding:6px 8px;display:flex;justify-content:space-between;gap:4px;align-items:center}
+  .qitem .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .filters{display:flex;gap:6px;flex-wrap:wrap}
+  .filters button{padding:6px 11px;border-radius:99px;border:1px solid var(--line);font-size:.8rem;font-weight:600}
+  .filters button.on{background:var(--text);color:var(--deep)}
+</style>
+</head>
+<body>
+<main class="wrap" style="padding-top:28px;max-width:980px">
+
+  <section id="login" class="narrow" hidden style="padding:0">
+    <span class="eyebrow">Committee</span>
+    <h1 class="display grad" style="font-size:2.6rem;margin:8px 0">Committee console</h1>
+    <form class="card mt" id="loginForm">
+      <div class="field"><label for="pin">PIN</label><input class="input" id="pin" inputmode="numeric" autocomplete="off" maxlength="8" required style="font-size:1.4rem;letter-spacing:.3em"></div>
+      <p class="err" id="loginErr" hidden></p>
+      <button class="btn block" id="loginBtn">Enter</button>
+      <p class="small faint mt" id="demoPins" hidden>Demo PINs: <b>1234</b> Admin · <b>2222</b> Check-in desk · <b>3333</b> Q&A moderator</p>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="row between">
+      <div><p class="small muted" id="who"></p><h1 class="display" style="font-size:2rem">Committee console</h1></div>
+      <button class="btn ghost small" id="logout">Log out</button>
+    </div>
+    <div class="tabs mt" id="tabs"></div>
+    <div class="mt" id="panel"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  var $ = Kit.$, esc = Kit.esc, me = null, pin = null, tab = null, scanner = null, people = [], qFilter = 'NEW';
+  Kit.header('staff'); Kit.footer();
+  var ss = { get: function () { try { return sessionStorage.getItem('kit:pin'); } catch (e) { return null; } },
+    set: function (v) { try { sessionStorage.setItem('kit:pin', v); } catch (e) {} }, del: function () { try { sessionStorage.removeItem('kit:pin'); } catch (e) {} } };
+
+  var TABS = [
+    ['overview', 'Overview', null], ['checkin', 'Check-in', 'checkin'], ['review', 'Review', 'review'], ['points', 'Give points', 'award'],
+    ['qna', 'Q&A', 'qna'], ['wall', 'Face Wall', 'wall'], ['people', 'Participants', 'people'], ['board', 'Ranking', null]
+  ];
+
+  function call() { var a = [].slice.call(arguments); return Kit.call.apply(null, [a[0], pin].concat(a.slice(1))); }
+  function fail(e) { Kit.toast(e.message); }
+
+  function showLogin(msg) {
+    $('#app').hidden = true; $('#login').hidden = false; $('#demoPins').hidden = !Kit.demo;
+    if (msg) { $('#loginErr').textContent = msg; $('#loginErr').hidden = false; }
+  }
+  function start(p, info) {
+    pin = p; me = info; ss.set(p);
+    $('#login').hidden = true; $('#app').hidden = false;
+    $('#who').textContent = me.name + ' · ' + me.role;
+    var tabs = TABS.filter(function (t) { return !t[2] || me.perms[t[2]]; });
+    $('#tabs').innerHTML = tabs.map(function (t) { return '<button data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+    open(location.hash.slice(1) && tabs.some(function (t) { return t[0] === location.hash.slice(1); }) ? location.hash.slice(1) : tabs[me.role === 'CHECKIN' ? 1 : me.role === 'MODERATOR' ? 1 : 0][0]);
+  }
+  $('#tabs').onclick = function (e) { var b = e.target.closest('button'); if (b) open(b.dataset.t); };
+
+  function open(t) {
+    stopScan();
+    $("#panel").onclick = null;
+    tab = t; history.replaceState(null, '', '#' + t);
+    Kit.$$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+    $('#panel').innerHTML = '<div class="loading"><span class="spin"></span> Loading…</div>';
+    ({ overview: overview, checkin: checkin, review: review, points: points, qna: qna, wall: wall, people: peopleTab, board: board })[t]();
+  }
+
+  /* ---------- overview ---------- */
+  function overview() {
+    call('stats').then(function (s) {
+      var tile = function (n, l) { return '<div class="card"><b class="grad">' + n + '</b><span class="small muted">' + l + '</span></div>'; };
+      $('#panel').innerHTML = '<div class="stats">' + tile(s.registered, 'Registered') + tile(s.checkedIn, 'Checked in') + tile(s.pending, 'Waiting for review') +
+        tile(s.questions, 'New questions') + tile(s.drawings, 'Face Wall drawings') + tile(s.points, 'Points given') + '</div>' +
+        '<div class="card mt"><h3>Big screens</h3><p class="small muted">Open these on the projector or TV laptop (full screen with F11).</p><div class="row mt">' +
+        '<a class="btn ghost small" target="_blank" href="screen.html#qna">💬 Q&A screen</a><a class="btn ghost small" target="_blank" href="screen.html#wall">🎨 Face Wall screen</a>' +
+        '<a class="btn ghost small" target="_blank" href="screen.html#board">🏆 Leaderboard screen</a></div></div>';
+    }).catch(fail);
+  }
+
+  /* ---------- check-in ---------- */
+  function checkin() {
+    $('#panel').innerHTML = '<div class="grid2"><div class="card"><h3>Scan QR ticket</h3><div id="reader" class="mt"></div>' +
+      '<div class="row mt"><button class="btn small" id="camOn">📷 Start camera</button><button class="btn ghost small" id="camOff" hidden>Stop</button></div></div>' +
+      '<div class="card"><h3>Or type / search</h3><form class="row mt" id="manual"><input class="input" id="code" placeholder="Ticket ID or name" style="flex:1" autocomplete="off"><button class="btn small">Check in</button></form>' +
+      '<div class="sug" id="sug" hidden></div><div id="res" class="mt"></div></div></div>';
+    loadPeople();
+    $('#camOn').onclick = startScan;
+    $('#camOff').onclick = stopScan;
+    $('#code').oninput = function () { suggest(this.value, function (p) { doCheckin(p.id); }); };
+    $('#manual').onsubmit = function (e) { e.preventDefault(); doCheckin($('#code').value); };
+  }
+  var lastCode = '', lastAt = 0, busyScan = false;
+  function startScan() {
+    if (!window.Html5Qrcode) return Kit.toast('Scanner library did not load. Type the ticket ID instead.');
+    scanner = new Html5Qrcode('reader');
+    scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 230 }, function (txt) {
+      if (busyScan || (txt === lastCode && Date.now() - lastAt < 4000)) return;
+      lastCode = txt; lastAt = Date.now(); doCheckin(txt);
+    }).then(function () { $('#camOn').hidden = true; $('#camOff').hidden = false; })
+      .catch(function () { Kit.toast('Camera not available. Allow camera access or type the ticket ID.'); scanner = null; });
+  }
+  function stopScan() {
+    if (scanner) { var s = scanner; scanner = null; s.stop().catch(function () {}).then(function () { try { s.clear(); } catch (e) {} }); }
+    if ($('#camOn')) { $('#camOn').hidden = false; $('#camOff').hidden = true; }
+  }
+  function doCheckin(code) {
+    if (!String(code).trim()) return;
+    busyScan = true; $('#sug').hidden = true;
+    $('#res').innerHTML = '<div class="loading"><span class="spin"></span></div>';
+    call('checkin', code).then(function (r) {
+      if (navigator.vibrate) navigator.vibrate(r.already ? [80, 60, 80] : 120);
+      $('#res').innerHTML = '<div class="result ' + (r.already ? 'warn' : 'ok') + '"><p class="eyebrow">' + (r.already ? 'Already checked in' : 'Welcome! Check-in #' + r.order) + '</p>' +
+        '<p class="display" style="font-size:1.8rem;margin:8px 0">' + esc(r.p.name) + '</p><p><b>' + esc(r.p.id) + '</b> · ' + esc(r.p.group) + '</p>' +
+        (r.points ? '<p class="mt"><span class="pill ok">+' + r.points + ' points</span></p>' : '<p class="small faint mt">at ' + new Date(r.p.checkinAt).toLocaleTimeString() + '</p>') + '</div>';
+      $('#code').value = ''; people = [];
+    }).catch(function (e) { $('#res').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; }).then(function () { busyScan = false; });
+  }
+
+  function loadPeople() { if (!people.length && me.perms.people) call('people').then(function (l) { people = l; }).catch(function () {}); }
+  function suggest(q, pick) {
+    q = q.trim().toLowerCase(); var box = $('#sug');
+    if (q.length < 2 || !people.length) { box.hidden = true; return; }
+    var hits = people.filter(function (p) { return p.name.toLowerCase().indexOf(q) >= 0 || p.id.toLowerCase().indexOf(q) >= 0; }).slice(0, 8);
+    box.hidden = !hits.length;
+    box.innerHTML = hits.map(function (p, i) { return '<button type="button" data-i="' + i + '"><b>' + esc(p.name) + '</b> <span class="faint small">' + esc(p.id) + ' · ' + esc(p.group) + (p.checkinAt ? ' · ✓' : '') + '</span></button>'; }).join('');
+    box.onclick = function (e) { var b = e.target.closest('button'); if (b) pick(hits[+b.dataset.i]); };
+  }
+
+  /* ---------- review ---------- */
+  function review() {
+    call('subs').then(function (list) {
+      var pend = list.filter(function (s) { return s.status === 'PENDING'; }), done = list.filter(function (s) { return s.status !== 'PENDING'; }).slice(0, 30);
+      var proof = function (s) { return /^https?:\/\//.test(s.proof) ? '<a class="link" target="_blank" rel="noopener" href="' + esc(s.proof) + '">' + esc(s.proof) + '</a>' : esc(s.proof); };
+      $('#panel').innerHTML = '<h3>Waiting for review (' + pend.length + ')</h3><div class="list mt">' + (pend.map(function (s) {
+        return '<div class="item"><div class="grow"><p><b>' + esc(s.name) + '</b> <span class="faint small">' + esc(s.pid) + '</span></p><p class="small" style="color:var(--primary)">' + esc(s.code + ' · ' + s.title) + '</p>' +
+          '<p class="small mt" style="word-break:break-word">' + proof(s) + '</p><p class="tiny faint">' + Kit.when(s.time) + '</p>' +
+          '<div class="row mt"><button class="btn small" data-ok="' + s.id + '">Approve</button><button class="btn ghost small" data-no="' + s.id + '">Reject</button></div></div></div>';
+      }).join('') || '<p class="empty">All caught up 🎉</p>') + '</div>' +
+        '<h3 class="mt2">Recently reviewed</h3><div class="scroll-x mt"><table class="table"><tr><th>Who</th><th>Challenge</th><th>Status</th><th>By</th></tr>' + done.map(function (s) {
+          return '<tr><td>' + esc(s.name) + '</td><td>' + esc(s.code) + '</td><td><span class="pill ' + (s.status === 'APPROVED' ? 'ok' : 'bad') + '">' + esc(s.status) + '</span></td><td class="faint">' + esc(s.by) + '</td></tr>';
+        }).join('') + '</table></div>';
+      $('#panel').onclick = function (e) {
+        var b = e.target.closest('[data-ok],[data-no]'); if (!b) return;
+        var ok = !!b.dataset.ok, note = ok ? '' : prompt('Reason (shown to the participant):', 'Proof could not be opened');
+        if (note === null) return;
+        Kit.busy(b, true, '…');
+        call('review', b.dataset.ok || b.dataset.no, ok, note).then(function () { Kit.toast(ok ? 'Approved, points added.' : 'Rejected.'); review(); }).catch(function (x) { Kit.busy(b, false); fail(x); });
+      };
+    }).catch(fail);
+  }
+
+  /* ---------- give points ---------- */
+  var picked = [];
+  function points() {
+    picked = []; loadPeople();
+    var groups = []; for (var i = 1; i <= 30; i++) groups.push(i);
+    $('#panel').innerHTML = '<div class="grid2"><form class="card" id="award"><h3>Give points</h3>' +
+      '<div class="field mt"><label>Category</label><select class="input" id="cat">' + me.cats.filter(function (c) { return ['CHECKIN', 'EARLY', 'CHALLENGE', 'FACEWALL'].indexOf(c.code) < 0; }).map(function (c) {
+        return '<option value="' + esc(c.code) + '" data-p="' + c.points + '">' + esc(c.name) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>Points</label><input class="input" id="pts" type="number" step="1"></div>' +
+      '<div class="field"><label>To participant (search name or ID)</label><input class="input" id="who" autocomplete="off"><div class="sug" id="sug" hidden></div></div>' +
+      '<div class="field"><label>…or a whole group</label><input class="input" id="grp" placeholder="e.g. ' + esc(me.groupLabel) + ' 3"></div>' +
+      '<div class="picked" id="picked"></div>' +
+      '<div class="field mt"><label>Note</label><input class="input" id="note" maxlength="200" placeholder="e.g. Quiz round 1"></div>' +
+      '<button class="btn block" id="give">Give points</button></form>' +
+      '<div class="card"><h3>Latest points</h3><div class="list mt" id="logs"><div class="loading"><span class="spin"></span></div></div></div></div>';
+    var setPts = function () { var o = $('#cat').selectedOptions[0]; $('#pts').value = o ? o.dataset.p : ''; };
+    $('#cat').onchange = setPts; setPts();
+    $('#who').oninput = function () { suggest(this.value, function (p) { add(p.id, p.name); $('#who').value = ''; $('#sug').hidden = true; }); };
+    $('#grp').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); if (this.value.trim()) { add('GROUP:' + this.value.trim(), '👥 ' + this.value.trim()); this.value = ''; } } };
+    $('#grp').onchange = function () { if (this.value.trim()) { add('GROUP:' + this.value.trim(), '👥 ' + this.value.trim()); this.value = ''; } };
+    function add(id, label) { if (!picked.some(function (p) { return p.id === id; })) picked.push({ id: id, label: label }); drawPicked(); }
+    function drawPicked() {
+      $('#picked').innerHTML = picked.map(function (p, i) { return '<span class="pill acc" data-i="' + i + '">' + esc(p.label) + ' ✕</span>'; }).join('');
+    }
+    $('#picked').onclick = function (e) { var x = e.target.closest('[data-i]'); if (x) { picked.splice(+x.dataset.i, 1); drawPicked(); } };
+    $('#award').onsubmit = function (e) {
+      e.preventDefault(); var b = $('#give'); Kit.busy(b, true, 'Saving');
+      call('award', picked.map(function (p) { return p.id; }), $('#cat').value, $('#pts').value, $('#note').value).then(function (r) {
+        Kit.toast((r.points > 0 ? '+' : '') + r.points + ' points → ' + r.count + ' people'); picked = []; drawPicked(); $('#note').value = ''; logs();
+      }).catch(fail).then(function () { Kit.busy(b, false); });
+    };
+    logs();
+  }
+  function logs() {
+    call('logs').then(function (l) {
+      $('#logs').innerHTML = l.slice(0, 40).map(function (r) {
+        return '<div class="item"><div class="grow"><b>' + esc(r.name) + '</b> <span class="faint tiny">' + esc(r.cat) + ' · ' + esc(r.by) + ' · ' + Kit.when(r.time) + '</span><p class="tiny faint">' + esc(r.note) + '</p></div>' +
+          '<b>' + (r.points > 0 ? '+' : '') + r.points + '</b><button class="tiny link" data-undo="' + r.id + '" title="Remove">✕</button></div>';
+      }).join('') || '<p class="empty">No points yet.</p>';
+      $('#logs').onclick = function (e) {
+        var b = e.target.closest('[data-undo]'); if (!b || !confirm('Remove these points?')) return;
+        call('undo', b.dataset.undo).then(function () { Kit.toast('Removed.'); logs(); }).catch(fail);
+      };
+    }).catch(fail);
+  }
+
+  /* ---------- Q&A moderation ---------- */
+  function qna() {
+    call('qnaBoard').then(function (d) {
+      var counts = {}; d.items.forEach(function (q) { counts[q.status] = (counts[q.status] || 0) + 1; });
+      var F = ['NEW', 'APPROVED', 'FEATURED', 'ANSWERED', 'HIDDEN'];
+      var list = d.items.filter(function (q) { return qFilter === 'ALL' || q.status === qFilter; });
+      $('#panel').innerHTML = '<div class="row between"><div class="filters">' + F.concat('ALL').map(function (f) {
+        return '<button class="' + (f === qFilter ? 'on' : '') + '" data-f="' + f + '">' + f.charAt(0) + f.slice(1).toLowerCase() + ' ' + (f === 'ALL' ? d.items.length : counts[f] || 0) + '</button>';
+      }).join('') + '</div><a class="btn ghost small" target="_blank" href="screen.html#qna">📺 Open Q&A screen</a></div>' +
+        '<div class="list mt">' + (list.map(function (q) {
+          var btn = function (s, l, cls) { return q.status === s ? '' : '<button class="btn ' + (cls || 'ghost') + ' small" data-s="' + s + '" data-q="' + q.id + '">' + l + '</button>'; };
+          return '<div class="item qitem"><div class="grow"><p>' + esc(q.text) + '</p><p class="tiny faint mt">' + esc(q.name) + ' · ' + esc(q.pid) + ' · ' + esc(q.topic) + ' · ' + Kit.when(q.time) +
+            (q.awarded ? ' · <span class="pill ok">+' + q.awarded + '</span>' : '') + '</p><div class="btns">' +
+            btn('FEATURED', '📺 Show on screen', '') + btn('APPROVED', 'Approve') + btn('ANSWERED', 'Answered') + btn('HIDDEN', 'Hide') +
+            (q.awarded ? '' : '<button class="btn ghost small" data-aw="' + q.id + '">⭐ +' + d.pts + ' pts</button>') + '</div></div></div>';
+        }).join('') || '<p class="empty">Nothing here.</p>') + '</div>';
+    }).catch(fail);
+    $('#panel').onclick = function (e) {
+      var f = e.target.closest('[data-f]'); if (f) { qFilter = f.dataset.f; return qna(); }
+      var s = e.target.closest('[data-s]');
+      if (s) { Kit.busy(s, true, '…'); return call('qnaSet', s.dataset.q, s.dataset.s).then(function () { Kit.toast(s.dataset.s === 'FEATURED' ? 'Now on the big screen.' : 'Updated.'); qna(); }).catch(fail); }
+      var a = e.target.closest('[data-aw]');
+      if (a) { Kit.busy(a, true, '…'); call('qnaAward', a.dataset.aw).then(function (r) { Kit.toast('+' + r.points + ' points given.'); qna(); }).catch(function (x) { Kit.busy(a, false); fail(x); }); }
+    };
+  }
+
+  /* ---------- Face Wall moderation ---------- */
+  function wall() {
+    call('fwAdmin').then(function (l) {
+      $('#panel').innerHTML = '<p class="small muted">Hide anything that should not be on the big screen.</p><div class="fw mt">' + (l.map(function (x) {
+        return '<div class="tile' + (x.hidden ? ' off' : '') + '"><img src="' + x.img + '" alt=""><p><span>' + esc(x.name) + '</span><button class="link tiny" data-h="' + x.id + '" data-v="' + (x.hidden ? 0 : 1) + '">' + (x.hidden ? 'Show' : 'Hide') + '</button></p></div>';
+      }).join('') || '<p class="empty">No drawings yet.</p>') + '</div>';
+      $('#panel').onclick = function (e) {
+        var b = e.target.closest('[data-h]'); if (!b) return;
+        call('fwHide', b.dataset.h, b.dataset.v === '1').then(wall).catch(fail);
+      };
+    }).catch(fail);
+  }
+
+  /* ---------- participants ---------- */
+  function peopleTab() {
+    call('people').then(function (l) {
+      people = l;
+      $('#panel').innerHTML = '<div class="row between"><input class="input" id="filter" placeholder="Search name, ID, email…" style="max-width:320px">' +
+        '<button class="btn ghost small" id="csv">⬇ Export CSV</button></div><p class="small faint mt" id="cnt"></p><div class="scroll-x mt"><table class="table" id="tbl"></table></div>';
+      function draw() {
+        var q = $('#filter').value.trim().toLowerCase();
+        var rows = l.filter(function (p) { return !q || (p.name + ' ' + p.id + ' ' + p.email + ' ' + p.group).toLowerCase().indexOf(q) >= 0; });
+        $('#cnt').textContent = rows.length + ' of ' + l.length + ' participants · ' + l.filter(function (p) { return p.checkinAt; }).length + ' checked in';
+        $('#tbl').innerHTML = '<tr><th>ID</th><th>Name</th><th>Group</th><th>Email</th><th>Check-in</th><th class="num">Points</th></tr>' + rows.map(function (p) {
+          return '<tr><td>' + esc(p.id) + '</td><td>' + esc(p.name) + '<div class="tiny faint">' + esc(p.org) + '</div></td><td>' + esc(p.group) + '</td><td class="small">' + esc(p.email) + '</td><td>' +
+            (p.checkinAt ? '<span class="pill ok">' + new Date(p.checkinAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</span>' : '<span class="faint">–</span>') + '</td><td class="num"><b>' + p.points + '</b></td></tr>';
+        }).join('');
+      }
+      $('#filter').oninput = draw; draw();
+      $('#csv').onclick = function () { csv('participants.csv', [['Ticket ID', 'Name', 'Email', 'Group', 'Role', 'Registered', 'Checked in', 'Points']].concat(l.map(function (p) { return [p.id, p.name, p.email, p.group, p.org, p.regAt, p.checkinAt, p.points]; }))); };
+    }).catch(fail);
+  }
+
+  /* ---------- ranking ---------- */
+  function board() {
+    call('board').then(function (d) {
+      $('#panel').innerHTML = '<div class="row between"><h3>Full ranking (' + d.people.length + ')</h3><button class="btn ghost small" id="csv">⬇ Export CSV</button></div>' +
+        '<div class="grid2 mt"><div class="list">' + d.people.slice(0, 50).map(function (x, i) {
+          return '<div class="item" style="align-items:center"><span class="rank' + (i < 6 ? ' top' : '') + '">' + (i + 1) + '</span><div class="grow"><b>' + esc(x.name) + '</b><p class="tiny faint">' + esc(x.id) + ' · ' + esc(x.group) + '</p></div><b>' + x.points + '</b></div>';
+        }).join('') + '</div><div class="list">' + d.groups.map(function (g, i) {
+          return '<div class="item"><span class="rank' + (i < 3 ? ' top' : '') + '">' + (i + 1) + '</span><div class="grow"><b>' + esc(g.group) + '</b><p class="tiny faint">' + g.members + ' members</p></div><b>' + g.points + '</b></div>';
+        }).join('') + '</div></div>';
+      $('#csv').onclick = function () { csv('ranking.csv', [['Rank', 'Ticket ID', 'Name', 'Group', 'Points']].concat(d.people.map(function (x, i) { return [i + 1, x.id, x.name, x.group, x.points]; }))); };
+    }).catch(fail);
+  }
+
+  function csv(name, rows) {
+    var s = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + s], { type: 'text/csv' })); a.download = name; a.click();
+  }
+
+  $('#loginForm').onsubmit = function (e) {
+    e.preventDefault(); var p = $('#pin').value.trim(), b = $('#loginBtn'); $('#loginErr').hidden = true; Kit.busy(b, true, 'Checking');
+    Kit.call('staffLogin', p).then(function (i) { start(p, i); }).catch(function (x) { $('#loginErr').textContent = x.message; $('#loginErr').hidden = false; }).then(function () { Kit.busy(b, false); });
+  };
+  $('#logout').onclick = function () { stopScan(); ss.del(); pin = null; showLogin(); };
+
+  var saved = ss.get() || (Kit.demo && /[?&]demo/.test(location.search) ? KitDemo.PINS.ADMIN : null);
+  if (saved) Kit.call('staffLogin', saved).then(function (i) { start(saved, i); }).catch(function () { ss.del(); showLogin(); });
+  else showLogin();
+})();
+</script>
+</body>
+</html>

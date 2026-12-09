@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Register · {event}</title>
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<main class="narrow" style="padding-top:36px;padding-bottom:40px">
+
+  <section id="formView">
+    <span class="eyebrow">Registration</span>
+    <h1 class="display grad" style="font-size:clamp(2.2rem,8vw,3.4rem);margin:10px 0 8px">Save your seat</h1>
+    <p class="muted"><span data-event="name"></span> · <span data-event="date"></span></p>
+
+    <form class="card mt" id="regForm" novalidate>
+      <div class="field"><label for="name">Full name *</label><input class="input" id="name" autocomplete="name" maxlength="60" required></div>
+      <div class="field"><label for="email">Email *</label><input class="input" id="email" type="email" autocomplete="email" required>
+        <p class="hint">Your email + ticket ID is your login for the Participant Hub.</p></div>
+      <div class="field"><label for="phone">WhatsApp</label><input class="input" id="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="Optional"></div>
+      <div class="grid2">
+        <div class="field"><label for="org">Role / organization</label><input class="input" id="org" maxlength="80" placeholder="e.g. Virtual Assistant"></div>
+        <div class="field"><label for="city">City</label><input class="input" id="city" maxlength="40"></div>
+      </div>
+      <label style="display:flex;gap:10px;align-items:flex-start;font-weight:500;color:var(--muted)">
+        <input type="checkbox" id="agree" required style="margin-top:4px;accent-color:var(--primary)">
+        <span class="small">I agree that the organizer stores my details for this event only.</span></label>
+      <p class="err mt" id="err" hidden></p>
+      <button class="btn block mt" id="submitBtn">Get my ticket →</button>
+      <p class="small faint center mt" id="seats"></p>
+    </form>
+
+    <div class="card mt" id="find">
+      <h3>Already registered?</h3>
+      <p class="small muted">Find your ticket again with the email you used.</p>
+      <form class="row mt" id="findForm"><input class="input" id="findEmail" type="email" placeholder="you@email.com" style="flex:1;min-width:200px" required>
+        <button class="btn ghost" id="findBtn">Find ticket</button></form>
+      <p class="err mt" id="findErr" hidden></p>
+    </div>
+  </section>
+
+  <section id="ticketView" hidden>
+    <p class="okmsg" id="okMsg"></p>
+    <div class="mt" id="ticketBox"></div>
+    <p class="small muted center mt">Show this QR at the check-in desk. Screenshot it or save the image.</p>
+    <div class="grid2 mt">
+      <button class="btn ghost" id="saveBtn">⬇ Save ticket</button>
+      <a class="btn" href="hub.html">Open my Hub →</a>
+    </div>
+    <p class="center mt"><button class="link small" id="another">Register someone else</button></p>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/ticket.js"></script>
+<script>
+(function () {
+  var $ = Kit.$, current = null;
+  Kit.header('register');
+  Kit.footer();
+
+  Kit.call('info').then(function (i) {
+    if (!i.regOpen) { $('#submitBtn').disabled = true; $('#seats').textContent = 'Registration is closed.'; }
+    else $('#seats').textContent = (i.max - i.registered) + ' seats left';
+  }).catch(function () {});
+
+  function showTicket(t, msg) {
+    current = t;
+    Kit.store.set('auth', { id: t.id, email: t.email, name: t.name });
+    $('#okMsg').textContent = msg;
+    $('#ticketBox').innerHTML = Kit.ticketHTML(t);
+    $('#formView').hidden = true; $('#ticketView').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  $('#regForm').onsubmit = function (e) {
+    e.preventDefault();
+    var err = $('#err'); err.hidden = true;
+    if (!$('#agree').checked) { err.textContent = 'Please tick the agreement box.'; err.hidden = false; return; }
+    var btn = $('#submitBtn'); Kit.busy(btn, true, 'Registering');
+    Kit.call('register', { name: $('#name').value, email: $('#email').value, phone: $('#phone').value, org: $('#org').value, city: $('#city').value })
+      .then(function (t) { showTicket(t, t.existing ? 'You were already registered. Here is your ticket.' : 'You are in! 🎉 Welcome to ' + KIT.EVENT.name + '.'); })
+      .catch(function (x) { err.textContent = x.message; err.hidden = false; })
+      .then(function () { Kit.busy(btn, false); });
+  };
+
+  $('#findForm').onsubmit = function (e) {
+    e.preventDefault();
+    var err = $('#findErr'); err.hidden = true;
+    var btn = $('#findBtn'); Kit.busy(btn, true, 'Looking');
+    Kit.call('ticket', $('#findEmail').value)
+      .then(function (t) { showTicket(t, 'Found it. Here is your ticket.'); })
+      .catch(function (x) { err.textContent = x.message; err.hidden = false; })
+      .then(function () { Kit.busy(btn, false); });
+  };
+
+  $('#saveBtn').onclick = function () { if (current) Kit.ticketPNG(current); };
+  $('#another').onclick = function () { $('#regForm').reset(); $('#formView').hidden = false; $('#ticketView').hidden = true; };
+})();
+</script>
+</body>
+</html>

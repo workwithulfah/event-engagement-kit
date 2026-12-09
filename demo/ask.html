@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ask the speakers · {event}</title>
+<meta name="theme-color" content="#070b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/kit.css">
+</head>
+<body>
+<main class="narrow" style="padding-top:30px">
+  <span class="eyebrow">Live Q&A</span>
+  <h1 class="display grad" style="font-size:clamp(2.2rem,8vw,3rem);margin:8px 0 6px">Ask the speakers</h1>
+  <p class="muted small" id="session"></p>
+
+  <form class="card mt" id="askForm">
+    <div class="field"><label for="topic">Topic</label><select class="input" id="topic"></select></div>
+    <div class="field"><label for="q">Your question</label><textarea class="input" id="q" maxlength="300" required placeholder="Keep it short and clear"></textarea>
+      <p class="hint"><span id="left">300</span> characters left · Your name is shown with the question.</p></div>
+    <p class="err" id="err" hidden></p>
+    <button class="btn block" id="sendBtn">Send question</button>
+    <p class="small faint center mt" id="closed" hidden>Questions are closed for now.</p>
+  </form>
+
+  <h2 class="display mt2" style="font-size:1.5rem">My questions</h2>
+  <div class="list mt" id="mine"></div>
+</main>
+<script src="assets/config.js"></script>
+<script src="assets/core.js"></script>
+<script src="assets/demo.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script>
+(function () {
+  var $ = Kit.$, esc = Kit.esc, auth = Kit.auth();
+  Kit.header('hub'); Kit.footer();
+  if (!auth) { location.replace('hub.html'); return; }
+  var label = { NEW: '<span class="pill">Waiting</span>', APPROVED: '<span class="pill acc">On the list</span>', FEATURED: '<span class="pill ok">On screen now</span>',
+    ANSWERED: '<span class="pill ok">Answered</span>', HIDDEN: '<span class="pill">Not shown</span>' };
+
+  Kit.call('info').then(function (i) {
+    $('#session').textContent = i.qnaSession;
+    $('#topic').innerHTML = i.qnaTopics.map(function (t) { return '<option>' + esc(t) + '</option>'; }).join('');
+    if (!i.qnaOpen) { $('#sendBtn').disabled = true; $('#closed').hidden = false; }
+  });
+  function mine() {
+    Kit.call('myQs', auth).then(function (l) {
+      $('#mine').innerHTML = l.length ? l.map(function (q) {
+        return '<div class="item"><div class="grow"><p>' + esc(q.text) + '</p><p class="tiny faint mt">' + esc(q.topic) + ' · ' + Kit.when(q.time) + '</p></div>' +
+          '<div class="stack" style="gap:4px;align-items:flex-end">' + (label[q.status] || '') + (q.awarded ? '<span class="pill ok">+' + q.awarded + '</span>' : '') + '</div></div>';
+      }).join('') : '<p class="empty">You have not asked anything yet.</p>';
+    }).catch(function (e) { if (/match/.test(e.message)) { Kit.store.del('auth'); location.replace('hub.html'); } });
+  }
+  $('#q').oninput = function () { $('#left').textContent = 300 - this.value.length; };
+  $('#askForm').onsubmit = function (e) {
+    e.preventDefault();
+    var btn = $('#sendBtn'); $('#err').hidden = true; Kit.busy(btn, true, 'Sending');
+    Kit.call('ask', auth, $('#topic').value, $('#q').value).then(function (r) {
+      $('#q').value = ''; $('#left').textContent = 300;
+      Kit.toast(r.status === 'APPROVED' ? 'Sent! It is on the list.' : 'Sent! The moderator will pick the best questions.');
+      mine();
+    }).catch(function (x) { $('#err').textContent = x.message; $('#err').hidden = false; }).then(function () { Kit.busy(btn, false); });
+  };
+  mine();
+  setInterval(function () { if (!document.hidden) mine(); }, 30000);
+})();
+</script>
+</body>
+</html>

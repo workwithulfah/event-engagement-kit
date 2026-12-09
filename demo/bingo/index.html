@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#070b1f">
+  <title>Human Bingo</title>
+  <meta name="description" content="Find someone who... Take a selfie, fill your bingo card, meet new friends.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=clash-display@500,600,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Glowing background (shared by every screen) -->
+<div class="bg" aria-hidden="true"><div class="glow"></div><div class="grain"></div></div>
+
+<!-- ============ 1. WELCOME ============ -->
+<section class="screen welcome" id="welcome" hidden>
+  <p class="chip"><a href="../hub.html" style="color:inherit;text-decoration:none">← Hub</a> · <span data-text="EVENT_SHORT"></span></p>
+  <div class="welcome-main">
+    <h1 class="grad">Human<br>Bingo</h1>
+    <p class="sub">Find someone who… then snap a selfie together.</p>
+    <ol class="steps">
+      <li class="glass"><b>01</b>Read a square</li>
+      <li class="glass"><b>02</b>Find a friend who fits</li>
+      <li class="glass"><b>03</b>Selfie together</li>
+    </ol>
+    <form id="nameForm" class="name-form" autocomplete="off">
+      <label for="myName" class="sr">Your name</label>
+      <input id="myName" class="glass" maxlength="30" placeholder="Your name" required>
+      <button class="btn" type="submit">Let’s go →</button>
+    </form>
+    <p class="fine">Your photos stay on this phone. Nothing is uploaded.</p>
+  </div>
+</section>
+
+<!-- ============ 2. BINGO CARD ============ -->
+<section class="screen card" id="card" hidden>
+  <header class="top">
+    <div>
+      <p class="hi">Hi, <span id="hiName"></span> 👋</p>
+      <h2>Human Bingo</h2>
+    </div>
+    <button class="avatar" id="menuBtn" aria-label="Menu">?</button>
+  </header>
+
+  <div class="progress glass" aria-live="polite">
+    <div class="bar"><i id="bar"></i></div>
+    <span><b id="count">0</b>/9</span>
+  </div>
+
+  <p class="hint" id="hint"></p>
+
+  <div class="grid" id="grid" role="grid" aria-label="Bingo card"></div>
+
+  <button class="btn btn-block" id="finishBtn" hidden></button>
+
+  <p class="foot" data-text="TAGLINE"></p>
+</section>
+
+<!-- ============ 3. CAMERA ============ -->
+<section class="sheet cam" id="cam" hidden aria-label="Camera">
+  <div class="cam-top">
+    <button class="icon-btn" id="camClose" aria-label="Close">✕</button>
+    <p class="cam-prompt" id="camPrompt"></p>
+  </div>
+  <div class="viewfinder" id="viewfinder">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="cam-msg" id="camMsg" hidden></div>
+  </div>
+  <div class="cam-bar">
+    <label class="icon-btn" title="Choose from gallery / camera app">
+      🖼️<input type="file" id="fileInput" accept="image/*" hidden>
+    </label>
+    <button class="shutter" id="shutter" aria-label="Take photo"></button>
+    <button class="icon-btn" id="flip" aria-label="Switch camera">🔄</button>
+  </div>
+</section>
+
+<!-- ============ 4. NAME + PREVIEW ============ -->
+<section class="sheet panel" id="save" hidden aria-label="Save photo">
+  <div class="panel-inner">
+    <img id="savePreview" class="shot" alt="Framed photo preview">
+    <form id="saveForm" autocomplete="off">
+      <label for="friendName" id="friendLabel">Their name</label>
+      <input id="friendName" class="glass" maxlength="30" required>
+      <p class="err" id="saveErr" hidden></p>
+      <div class="row">
+        <button type="button" class="btn btn-ghost" id="retake">Retake</button>
+        <button type="submit" class="btn">Save ✓</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ============ 5. VIEW ONE PHOTO ============ -->
+<section class="sheet panel" id="view" hidden aria-label="Photo">
+  <div class="panel-inner">
+    <img id="viewImg" class="shot" alt="">
+    <div class="row">
+      <button class="btn btn-ghost" id="viewClose">Back</button>
+      <button class="btn" id="viewShare">Download</button>
+    </div>
+    <button class="link" id="viewRedo">Retake this square</button>
+  </div>
+</section>
+
+<!-- ============ 6. MENU ============ -->
+<section class="sheet menu" id="menu" hidden aria-label="Menu">
+  <div class="menu-inner">
+    <button class="btn btn-ghost btn-block" id="mRename">Change my name</button>
+    <button class="btn btn-ghost btn-block" id="mReset">Start a new card</button>
+    <button class="link" id="mClose">Close</button>
+  </div>
+</section>
+
+<!-- ============ 7. BINGO! ============ -->
+<div class="celebrate" id="celebrate" hidden>
+  <div class="burst" id="burst"></div>
+  <p class="big grad" id="celebrateTitle">BINGO!</p>
+  <p class="small-msg" id="celebrateMsg"></p>
+</div>
+
+<!-- ============ 8. FINISH / SAVE CARD ============ -->
+<section class="sheet panel" id="finish" hidden aria-label="Your card">
+  <div class="panel-inner">
+    <p class="chip" id="finishEyebrow"></p>
+    <h2 class="grad" id="finishTitle"></h2>
+    <img id="collageImg" class="shot" alt="Your bingo collage">
+    <div class="row">
+      <button class="btn btn-ghost" id="finishClose">My card</button>
+      <button class="btn" id="collageShare">Download</button>
+    </div>
+    <p class="fine center" id="finishNote"></p>
+  </div>
+</section>
+
+<div class="toast glass" id="toast" role="status" hidden></div>
+
+<script src="../assets/config.js"></script>
+<script>
+  // Human Bingo reads its settings from the shared config (assets/config.js → KIT.BINGO)
+  (function (K) {
+    var B = K.BINGO; B.EVENT_NAME = K.EVENT.name; B.EVENT_SHORT = K.EVENT.short; B.EVENT_DATE = K.EVENT.date;
+    B.TAGLINE = K.EVENT.tagline.toUpperCase(); B.ORGANIZER = K.EVENT.organizer; window.BINGO = B;
+    document.title = "Human Bingo · " + K.EVENT.name;
+  })(window.KIT);
+</script>
+<script src="app.js"></script>
+</body>
+</html>
